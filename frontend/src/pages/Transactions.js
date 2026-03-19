@@ -1,9 +1,16 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
-import { Search, Filter, Trash2, Edit2 } from "lucide-react";
+import { Search, Filter, Trash2, Edit2, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -15,9 +22,14 @@ export default function Transactions() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [categories, setCategories] = useState([]);
+  const [categorySuggestions, setCategorySuggestions] = useState([]);
+  const [editingId, setEditingId] = useState(null);
+  const [editCategory, setEditCategory] = useState("");
+  const [learnMapping, setLearnMapping] = useState(false);
 
   useEffect(() => {
     fetchTransactions();
+    fetchCategorySuggestions();
   }, []);
 
   useEffect(() => {
@@ -39,6 +51,15 @@ export default function Transactions() {
     }
   };
 
+  const fetchCategorySuggestions = async () => {
+    try {
+      const response = await axios.get(`${API}/categories/suggestions`);
+      setCategorySuggestions(response.data);
+    } catch (error) {
+      console.error("Error fetching category suggestions:", error);
+    }
+  };
+
   const filterTransactions = () => {
     let filtered = transactions;
 
@@ -55,6 +76,40 @@ export default function Transactions() {
     }
 
     setFilteredTransactions(filtered);
+  };
+
+  const handleStartEdit = (transaction) => {
+    setEditingId(transaction.id);
+    setEditCategory(transaction.category);
+    setLearnMapping(false);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setEditCategory("");
+    setLearnMapping(false);
+  };
+
+  const handleSaveCategory = async (transactionId) => {
+    try {
+      await axios.put(`${API}/transactions/${transactionId}`, {
+        category: editCategory,
+        learn_mapping: learnMapping
+      });
+      
+      const message = learnMapping 
+        ? `Category updated and learned! Future transactions from this vendor will be auto-categorized.`
+        : "Category updated successfully";
+      
+      toast.success(message);
+      setEditingId(null);
+      setEditCategory("");
+      setLearnMapping(false);
+      fetchTransactions();
+    } catch (error) {
+      console.error("Error updating transaction:", error);
+      toast.error("Failed to update category");
+    }
   };
 
   const handleDelete = async (id) => {
@@ -133,9 +188,65 @@ export default function Transactions() {
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
                     <p className="font-semibold text-[#1A3C34]">{txn.vendor}</p>
-                    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-slate-100 text-slate-800">
-                      {txn.category}
-                    </span>
+                    {editingId === txn.id ? (
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={editCategory}
+                          onChange={(e) => setEditCategory(e.target.value)}
+                          className="text-xs px-2 py-1 rounded-md border border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34]"
+                          data-testid={`category-select-${txn.id}`}
+                        >
+                          <option value="">Select category...</option>
+                          {categorySuggestions.map((cat) => (
+                            <option key={cat.name} value={cat.name}>
+                              {cat.name}
+                            </option>
+                          ))}
+                        </select>
+                        <label className="flex items-center gap-1 text-xs text-slate-600">
+                          <input
+                            type="checkbox"
+                            checked={learnMapping}
+                            onChange={(e) => setLearnMapping(e.target.checked)}
+                            className="rounded"
+                            data-testid={`learn-checkbox-${txn.id}`}
+                          />
+                          <span className="whitespace-nowrap">Learn this</span>
+                        </label>
+                        <Button
+                          size="sm"
+                          onClick={() => handleSaveCategory(txn.id)}
+                          className="bg-[#1A3C34] hover:bg-[#1A3C34]/90 h-7 px-2"
+                          data-testid={`save-category-${txn.id}-btn`}
+                        >
+                          <Check className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={handleCancelEdit}
+                          className="h-7 px-2"
+                          data-testid={`cancel-edit-${txn.id}-btn`}
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-slate-100 text-slate-800">
+                          {txn.category}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleStartEdit(txn)}
+                          className="h-7 px-2 text-slate-600 hover:text-[#1A3C34]"
+                          data-testid={`edit-category-${txn.id}-btn`}
+                        >
+                          <Edit2 className="w-3 h-3" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                   <p className="text-sm text-slate-500 truncate max-w-2xl">{txn.remarks}</p>
                   <p className="text-xs text-slate-400 mt-1">{txn.date}</p>
@@ -168,6 +279,17 @@ export default function Transactions() {
           </div>
         )}
       </div>
+
+      {categorySuggestions.length > 0 && (
+        <div className="bg-blue-50 border border-blue-100 rounded-xl p-6">
+          <h4 className="font-semibold text-blue-900 mb-3">💡 How Manual Categorization Works</h4>
+          <ul className="text-sm text-blue-800 space-y-2">
+            <li>• Click the edit icon next to any transaction to change its category</li>
+            <li>• Check "Learn this" to automatically categorize future transactions from the same vendor</li>
+            <li>• Once learned, all past and future transactions from that vendor will be auto-categorized</li>
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

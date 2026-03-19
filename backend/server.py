@@ -55,6 +55,15 @@ class Transaction(BaseModel):
 
 class TransactionUpdate(BaseModel):
     category: Optional[str] = None
+    learn_mapping: Optional[bool] = False
+
+class VendorCategoryMapping(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    vendor: str
+    category: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class AnalyticsResponse(BaseModel):
     category_breakdown: List[Dict[str, Any]]
@@ -62,6 +71,40 @@ class AnalyticsResponse(BaseModel):
     top_vendors: List[Dict[str, Any]]
     total_expenses: float
     total_transactions: int
+
+@api_router.get("/categories/suggestions")
+async def get_category_suggestions():
+    """Get predefined category suggestions"""
+    categories = [
+        {"name": "Groceries", "icon": "ShoppingBasket", "color": "#9CAF88"},
+        {"name": "Food & Dining", "icon": "Utensils", "color": "#E07A5F"},
+        {"name": "Dine Out", "icon": "Coffee", "color": "#D4A373"},
+        {"name": "Transportation", "icon": "Car", "color": "#81B29A"},
+        {"name": "Petrol", "icon": "Fuel", "color": "#F4A261"},
+        {"name": "Shopping", "icon": "ShoppingBag", "color": "#E07A5F"},
+        {"name": "Utilities", "icon": "Zap", "color": "#9CAF88"},
+        {"name": "Entertainment", "icon": "Film", "color": "#D4A373"},
+        {"name": "Health & Fitness", "icon": "Heart", "color": "#81B29A"},
+        {"name": "Gym", "icon": "Dumbbell", "color": "#1A3C34"},
+        {"name": "Medicine", "icon": "Pill", "color": "#E07A5F"},
+        {"name": "Travel", "icon": "Plane", "color": "#9CAF88"},
+        {"name": "Bills & Fees", "icon": "FileText", "color": "#D4A373"},
+        {"name": "Personal Care", "icon": "Sparkles", "color": "#F4A261"},
+        {"name": "Beauty", "icon": "Smile", "color": "#E07A5F"},
+        {"name": "Education", "icon": "BookOpen", "color": "#81B29A"},
+        {"name": "Tuition", "icon": "GraduationCap", "color": "#1A3C34"},
+        {"name": "House Maintenance", "icon": "Home", "color": "#9CAF88"},
+        {"name": "Household", "icon": "Home", "color": "#D4A373"},
+        {"name": "Maid Salary", "icon": "Users", "color": "#81B29A"},
+        {"name": "Gift", "icon": "Gift", "color": "#E07A5F"},
+        {"name": "Communication", "icon": "Phone", "color": "#1A3C34"},
+        {"name": "Social", "icon": "Users", "color": "#D4A373"},
+        {"name": "Iron", "icon": "Shirt", "color": "#9CAF88"},
+        {"name": "Temple", "icon": "Church", "color": "#D4A373"},
+        {"name": "Non Veg", "icon": "Beef", "color": "#E07A5F"},
+        {"name": "Others", "icon": "MoreHorizontal", "color": "#64748B"}
+    ]
+    return categories
 
 @api_router.get("/")
 async def root():
@@ -86,6 +129,14 @@ async def upload_statement(file: UploadFile = File(...)):
         
         if not transactions:
             raise HTTPException(status_code=400, detail="No transactions found in the file.")
+        
+        # Apply learned vendor-category mappings
+        for txn in transactions:
+            vendor = txn.get('vendor')
+            if vendor:
+                mapping = await db.vendor_mappings.find_one({"vendor": vendor}, {"_id": 0})
+                if mapping:
+                    txn['category'] = mapping.get('category', 'Uncategorized')
         
         inserted_count = 0
         skipped_count = 0
@@ -310,11 +361,17 @@ async def get_transactions(
 
 @api_router.put("/transactions/{transaction_id}")
 async def update_transaction(transaction_id: str, update: TransactionUpdate):
-    update_data = {k: v for k, v in update.model_dump().items() if v is not None}
+    update_data = {k: v for k, v in update.model_dump().items() if v is not None and k != 'learn_mapping'}
     
     if not update_data:
         raise HTTPException(status_code=400, detail="No fields to update")
     
+    # Get the transaction first
+    transaction = await db.transactions.find_one({"id": transaction_id}, {"_id": 0})
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    # Update the transaction
     result = await db.transactions.update_one(
         {"id": transaction_id},
         {"$set": update_data}
@@ -322,6 +379,39 @@ async def update_transaction(transaction_id: str, update: TransactionUpdate):
     
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    # If learn_mapping is True, save the vendor-category mapping
+    if update.learn_mapping and update.category:
+        vendor = transaction.get('vendor')
+        if vendor:
+            # Check if mapping already exists
+            existing_mapping = await db.vendor_mappings.find_one({"vendor": vendor})
+            
+            if existing_mapping:
+                # Update existing mapping
+                await db.vendor_mappings.update_one(
+                    {"vendor": vendor},
+                    {"$set": {
+                        "category": update.category,
+                        "updated_at": datetime.now(timezone.utc).isoformat()
+                    }}
+                )
+            else:
+                # Create new mapping
+                mapping = VendorCategoryMapping(
+                    vendor=vendor,
+                    category=update.category
+                )
+                doc = mapping.model_dump()
+                doc['created_at'] = doc['created_at'].isoformat()
+                doc['updated_at'] = doc['updated_at'].isoformat()
+                await db.vendor_mappings.insert_one(doc)
+            
+            # Apply this category to all transactions with the same vendor
+            await db.transactions.update_many(
+                {"vendor": vendor},
+                {"$set": {"category": update.category}}
+            )
     
     return {"message": "Transaction updated successfully"}
 
