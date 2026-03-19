@@ -74,37 +74,64 @@ class AnalyticsResponse(BaseModel):
 
 @api_router.get("/categories/suggestions")
 async def get_category_suggestions():
-    """Get predefined category suggestions"""
+    """Get predefined category suggestions (sorted alphabetically, Others at the end)"""
     categories = [
-        {"name": "Groceries", "icon": "ShoppingBasket", "color": "#9CAF88"},
-        {"name": "Food & Dining", "icon": "Utensils", "color": "#E07A5F"},
-        {"name": "Dine Out", "icon": "Coffee", "color": "#D4A373"},
-        {"name": "Transportation", "icon": "Car", "color": "#81B29A"},
-        {"name": "Petrol", "icon": "Fuel", "color": "#F4A261"},
-        {"name": "Shopping", "icon": "ShoppingBag", "color": "#E07A5F"},
-        {"name": "Utilities", "icon": "Zap", "color": "#9CAF88"},
-        {"name": "Entertainment", "icon": "Film", "color": "#D4A373"},
-        {"name": "Health & Fitness", "icon": "Heart", "color": "#81B29A"},
-        {"name": "Gym", "icon": "Dumbbell", "color": "#1A3C34"},
-        {"name": "Medicine", "icon": "Pill", "color": "#E07A5F"},
-        {"name": "Travel", "icon": "Plane", "color": "#9CAF88"},
-        {"name": "Bills & Fees", "icon": "FileText", "color": "#D4A373"},
-        {"name": "Personal Care", "icon": "Sparkles", "color": "#F4A261"},
         {"name": "Beauty", "icon": "Smile", "color": "#E07A5F"},
+        {"name": "Bills & Fees", "icon": "FileText", "color": "#D4A373"},
+        {"name": "Communication", "icon": "Phone", "color": "#1A3C34"},
+        {"name": "Dine Out", "icon": "Coffee", "color": "#D4A373"},
         {"name": "Education", "icon": "BookOpen", "color": "#81B29A"},
-        {"name": "Tuition", "icon": "GraduationCap", "color": "#1A3C34"},
+        {"name": "Entertainment", "icon": "Film", "color": "#D4A373"},
+        {"name": "Food & Dining", "icon": "Utensils", "color": "#E07A5F"},
+        {"name": "Gift", "icon": "Gift", "color": "#E07A5F"},
+        {"name": "Groceries", "icon": "ShoppingBasket", "color": "#9CAF88"},
+        {"name": "Gym", "icon": "Dumbbell", "color": "#1A3C34"},
+        {"name": "Health & Fitness", "icon": "Heart", "color": "#81B29A"},
         {"name": "House Maintenance", "icon": "Home", "color": "#9CAF88"},
         {"name": "Household", "icon": "Home", "color": "#D4A373"},
-        {"name": "Maid Salary", "icon": "Users", "color": "#81B29A"},
-        {"name": "Gift", "icon": "Gift", "color": "#E07A5F"},
-        {"name": "Communication", "icon": "Phone", "color": "#1A3C34"},
-        {"name": "Social", "icon": "Users", "color": "#D4A373"},
         {"name": "Iron", "icon": "Shirt", "color": "#9CAF88"},
-        {"name": "Temple", "icon": "Church", "color": "#D4A373"},
+        {"name": "Maid Salary", "icon": "Users", "color": "#81B29A"},
+        {"name": "Medicine", "icon": "Pill", "color": "#E07A5F"},
         {"name": "Non Veg", "icon": "Beef", "color": "#E07A5F"},
+        {"name": "Personal Care", "icon": "Sparkles", "color": "#F4A261"},
+        {"name": "Petrol", "icon": "Fuel", "color": "#F4A261"},
+        {"name": "Shopping", "icon": "ShoppingBag", "color": "#E07A5F"},
+        {"name": "Social", "icon": "Users", "color": "#D4A373"},
+        {"name": "Temple", "icon": "Church", "color": "#D4A373"},
+        {"name": "Transportation", "icon": "Car", "color": "#81B29A"},
+        {"name": "Travel", "icon": "Plane", "color": "#9CAF88"},
+        {"name": "Tuition", "icon": "GraduationCap", "color": "#1A3C34"},
+        {"name": "Utilities", "icon": "Zap", "color": "#9CAF88"},
         {"name": "Others", "icon": "MoreHorizontal", "color": "#64748B"}
     ]
+    
+    # Get custom categories from database
+    custom_categories = await db.custom_categories.find({}, {"_id": 0}).to_list(100)
+    
+    # Add custom categories (sorted) before "Others"
+    if custom_categories:
+        custom_cats_sorted = sorted(custom_categories, key=lambda x: x['name'])
+        # Insert custom categories before "Others"
+        categories = categories[:-1] + custom_cats_sorted + [categories[-1]]
+    
     return categories
+
+@api_router.post("/categories/custom")
+async def create_custom_category(name: str, icon: str = "Tag", color: str = "#1A3C34"):
+    """Create a new custom category"""
+    # Check if category already exists in custom categories
+    existing = await db.custom_categories.find_one({"name": name}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Category already exists")
+    
+    category = {
+        "name": name,
+        "icon": icon,
+        "color": color
+    }
+    
+    await db.custom_categories.insert_one(category)
+    return {"message": "Custom category created successfully", "category": {"name": name, "icon": icon, "color": color}}
 
 @api_router.get("/")
 async def root():

@@ -26,6 +26,8 @@ export default function Transactions() {
   const [editingId, setEditingId] = useState(null);
   const [editCategory, setEditCategory] = useState("");
   const [learnMapping, setLearnMapping] = useState(false);
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
 
   useEffect(() => {
     fetchTransactions();
@@ -82,12 +84,35 @@ export default function Transactions() {
     setEditingId(transaction.id);
     setEditCategory(transaction.category);
     setLearnMapping(false);
+    setShowAddCategory(false);
+    setNewCategoryName("");
   };
 
   const handleCancelEdit = () => {
     setEditingId(null);
     setEditCategory("");
     setLearnMapping(false);
+    setShowAddCategory(false);
+    setNewCategoryName("");
+  };
+
+  const handleAddCustomCategory = async () => {
+    if (!newCategoryName.trim()) {
+      toast.error("Please enter a category name");
+      return;
+    }
+
+    try {
+      await axios.post(`${API}/categories/custom?name=${encodeURIComponent(newCategoryName.trim())}`);
+      toast.success("Custom category added successfully!");
+      setEditCategory(newCategoryName.trim());
+      setShowAddCategory(false);
+      setNewCategoryName("");
+      fetchCategorySuggestions();
+    } catch (error) {
+      console.error("Error adding custom category:", error);
+      toast.error(error.response?.data?.detail || "Failed to add custom category");
+    }
   };
 
   const handleSaveCategory = async (transactionId) => {
@@ -189,47 +214,91 @@ export default function Transactions() {
                   <div className="flex items-center gap-3 mb-2">
                     <p className="font-semibold text-[#1A3C34]">{txn.vendor}</p>
                     {editingId === txn.id ? (
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={editCategory}
-                          onChange={(e) => setEditCategory(e.target.value)}
-                          className="text-xs px-2 py-1 rounded-md border border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34]"
-                          data-testid={`category-select-${txn.id}`}
-                        >
-                          <option value="">Select category...</option>
-                          {categorySuggestions.map((cat) => (
-                            <option key={cat.name} value={cat.name}>
-                              {cat.name}
-                            </option>
-                          ))}
-                        </select>
-                        <label className="flex items-center gap-1 text-xs text-slate-600">
-                          <input
-                            type="checkbox"
-                            checked={learnMapping}
-                            onChange={(e) => setLearnMapping(e.target.checked)}
-                            className="rounded"
-                            data-testid={`learn-checkbox-${txn.id}`}
-                          />
-                          <span className="whitespace-nowrap">Learn this</span>
-                        </label>
-                        <Button
-                          size="sm"
-                          onClick={() => handleSaveCategory(txn.id)}
-                          className="bg-[#1A3C34] hover:bg-[#1A3C34]/90 h-7 px-2"
-                          data-testid={`save-category-${txn.id}-btn`}
-                        >
-                          <Check className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={handleCancelEdit}
-                          className="h-7 px-2"
-                          data-testid={`cancel-edit-${txn.id}-btn`}
-                        >
-                          <X className="w-4 h-4" />
-                        </Button>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {!showAddCategory ? (
+                          <>
+                            <select
+                              value={editCategory}
+                              onChange={(e) => {
+                                if (e.target.value === "__add_new__") {
+                                  setShowAddCategory(true);
+                                  setEditCategory("");
+                                } else {
+                                  setEditCategory(e.target.value);
+                                }
+                              }}
+                              className="text-xs px-2 py-1 rounded-md border border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34]"
+                              data-testid={`category-select-${txn.id}`}
+                            >
+                              <option value="">Select category...</option>
+                              {categorySuggestions.map((cat) => (
+                                <option key={cat.name} value={cat.name}>
+                                  {cat.name}
+                                </option>
+                              ))}
+                              <option value="__add_new__">+ Add New Category</option>
+                            </select>
+                            <label className="flex items-center gap-1 text-xs text-slate-600">
+                              <input
+                                type="checkbox"
+                                checked={learnMapping}
+                                onChange={(e) => setLearnMapping(e.target.checked)}
+                                className="rounded"
+                                data-testid={`learn-checkbox-${txn.id}`}
+                              />
+                              <span className="whitespace-nowrap">Learn this</span>
+                            </label>
+                            <Button
+                              size="sm"
+                              onClick={() => handleSaveCategory(txn.id)}
+                              disabled={!editCategory}
+                              className="bg-[#1A3C34] hover:bg-[#1A3C34]/90 h-7 px-2 disabled:opacity-50"
+                              data-testid={`save-category-${txn.id}-btn`}
+                            >
+                              <Check className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={handleCancelEdit}
+                              className="h-7 px-2"
+                              data-testid={`cancel-edit-${txn.id}-btn`}
+                            >
+                              <X className="w-4 h-4" />
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Input
+                              type="text"
+                              placeholder="New category name..."
+                              value={newCategoryName}
+                              onChange={(e) => setNewCategoryName(e.target.value)}
+                              className="h-7 text-xs px-2 w-40"
+                              data-testid={`new-category-input-${txn.id}`}
+                              autoFocus
+                            />
+                            <Button
+                              size="sm"
+                              onClick={handleAddCustomCategory}
+                              className="bg-[#1A3C34] hover:bg-[#1A3C34]/90 h-7 px-2"
+                              data-testid={`add-custom-category-btn-${txn.id}`}
+                            >
+                              <Check className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setShowAddCategory(false);
+                                setNewCategoryName("");
+                              }}
+                              className="h-7 px-2"
+                            >
+                              <X className="w-4 h-4" />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     ) : (
                       <>
