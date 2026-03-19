@@ -1,0 +1,154 @@
+{
+  "project_name": "ZenFinance - AI Bank Statement Analyzer",
+  "design_philosophy": {
+    "archetype": "The Financial Zen",
+    "description": "A fusion of Swiss precision (for data trust) and Organic calm (for financial wellness). The goal is to make looking at bank statements feel like tending to a garden, not performing an autopsy.",
+    "core_principles": [
+      "Clarity over Clutter: Data visualization must be instant to read.",
+      "Calm over Stress: Use earth tones to reduce the anxiety of financial review.",
+      "Tactile Precision: Controls should feel crisp and responsive."
+    ]
+  },
+  "typography": {
+    "font_family": {
+      "headings": "Manrope, sans-serif",
+      "body": "Inter, sans-serif",
+      "data": "JetBrains Mono, monospace"
+    },
+    "scale": {
+      "h1": "text-4xl md:text-5xl font-bold tracking-tight",
+      "h2": "text-3xl font-semibold tracking-tight",
+      "h3": "text-2xl font-medium",
+      "body": "text-base leading-relaxed",
+      "small": "text-sm text-muted-foreground",
+      "caption": "text-xs font-medium uppercase tracking-wider"
+    },
+    "usage_rules": [
+      "Use 'Manrope' for all headings (h1-h3).",
+      "Use 'Inter' for body text, labels, and UI elements.",
+      "Use 'JetBrains Mono' specifically for currency values, transaction IDs, and tabular data to ensure alignment."
+    ]
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "default": "#1A3C34",
+        "foreground": "#FFFFFF",
+        "description": "Deep Forest Green - Main brand color, used for primary buttons and active states."
+      },
+      "secondary": {
+        "default": "#F2F4F1",
+        "foreground": "#1A3C34",
+        "description": "Pale Sage/Mist - Used for backgrounds of secondary actions or active items."
+      },
+      "accent": {
+        "default": "#D4A373",
+        "foreground": "#000000",
+        "description": "Ochre/Gold - Used for 'Income' or positive financial trends."
+      },
+      "destructive": {
+        "default": "#E07A5F",
+        "foreground": "#FFFFFF",
+        "description": "Soft Clay - Used for 'Expenses', delete actions, or negative trends. Less aggressive than standard red."
+      },
+      "background": {
+        "default": "#F9F9F7",
+        "card": "#FFFFFF"
+      },
+      "muted": {
+        "default": "#E2E2E2",
+        "foreground": "#64748B"
+      }
+    },
+    "semantic_mapping": {
+      "income": "text-[#D4A373]",
+      "expense": "text-[#E07A5F]",
+      "neutral": "text-slate-600"
+    }
+  },
+  "layout": {
+    "grid_system": "Bento Grid (Mode B: High Density)",
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "spacing": {
+      "section_gap": "gap-8",
+      "card_padding": "p-6 md:p-8"
+    },
+    "radius": {
+      "default": "rounded-xl",
+      "button": "rounded-md",
+      "card": "rounded-xl"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#1A3C34] text-white hover:bg-[#1A3C34]/90 shadow-sm transition-all active:scale-95",
+      "secondary": "bg-[#F2F4F1] text-[#1A3C34] hover:bg-[#E2E6E0] border border-transparent",
+      "ghost": "hover:bg-slate-100 text-slate-700",
+      "outline": "border border-slate-200 bg-transparent hover:bg-slate-50 text-slate-900"
+    },
+    "cards": {
+      "default": "bg-white border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] transition-shadow duration-200",
+      "metric": "flex flex-col justify-between p-6 bg-white rounded-xl border border-slate-100"
+    },
+    "inputs": {
+      "default": "h-11 rounded-md border-slate-200 focus:border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34] transition-all bg-white"
+    },
+    "badges": {
+      "default": "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+      "category": "bg-slate-100 text-slate-800 hover:bg-slate-200"
+    }
+  },
+  "visual_enhancers": {
+    "textures": "Use subtle noise or grain on the main background (#F9F9F7) if possible, or keep it flat and clean.",
+    "shadows": "Use soft, diffuse shadows. Avoid harsh black shadows.",
+    "gradients": "Avoid full-screen gradients. Use subtle spot gradients only in empty states."
+  },
+  "charts": {
+    "library": "Recharts (via Shadcn Charts)",
+    "palette": [
+      "#1A3C34",
+      "#D4A373",
+      "#E07A5F",
+      "#9CAF88",
+      "#F4A261"
+    ],
+    "style": "Minimalist. Remove grid lines where possible. Use rounded corners on bars."
+  },
+  "image_assets": {
+    "empty_state_upload": {
+      "url": "https://images.unsplash.com/photo-1589985002656-a5036bfd1d06?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzF8MHwxfHNlYXJjaHwzfHxtaW5pbWFsaXN0JTIwYWJzdHJhY3QlMjBnZW9tZXRyeSUyMHNhZ2UlMjBncmVlbnxlbnwwfHx8fDE3NzM4OTY3NTB8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract Sage Green Plant Texture",
+      "usage": "Use as a side banner or background accent for the File Upload page."
+    },
+    "dashboard_bg_accent": {
+      "url": "https://images.unsplash.com/photo-1763734313272-f06e0d4c1239?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzF8MHwxfHNlYXJjaHwyfHxtaW5pbWFsaXN0JTIwYWJzdHJhY3QlMjBnZW9tZXRyeSUyMHNhZ2UlMjBncmVlbnxlbnwwfHx8fDE3NzM4OTY3NTB8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract Patterned Texture",
+      "usage": "Use for 'Premium' or 'Summary' card backgrounds with an overlay."
+    }
+  },
+  "accessibility": {
+    "rules": [
+      "Ensure text contrast meets WCAG AA standards.",
+      "Interactive elements must have a focus ring.",
+      "Use 'data-testid' on ALL interactive elements (buttons, inputs, links)."
+    ]
+  },
+  "instructions_to_main_agent": {
+    "setup": "Ensure 'lucide-react', 'recharts', 'clsx', 'tailwind-merge' are installed.",
+    "icons": "Use 'lucide-react' for all icons.",
+    "date_handling": "Use 'date-fns' for date formatting.",
+    "routing": "Use 'react-router-dom' for navigation.",
+    "toast": "Use 'sonner' for notifications.",
+    "critical_files": [
+      "/app/frontend/src/index.css"
+    ],
+    "implementation_notes": "When building the Dashboard, use a 'Bento Grid' layout. The 'Summary' cards should be at the top. The 'Recent Transactions' list should be on the side or bottom depending on screen size. The 'Upload' area should be a distinct, inviting dropzone."
+  },
+  "UNIVERSAL_GUIDELINES": [
+    "Do not use generic 'Inter' for headings.",
+    "Do not use gradients for text.",
+    "Add 'data-testid' to every button and input.",
+    "Use 'sonner' for all toast notifications.",
+    "Ensure the app is mobile-responsive."
+  ]
+}
