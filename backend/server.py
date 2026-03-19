@@ -87,15 +87,31 @@ async def upload_statement(file: UploadFile = File(...)):
         if not transactions:
             raise HTTPException(status_code=400, detail="No transactions found in the file.")
         
+        inserted_count = 0
+        skipped_count = 0
+        
         for txn in transactions:
+            # Check if transaction already exists (by date, vendor, amount)
+            existing = await db.transactions.find_one({
+                "date": txn['date'],
+                "vendor": txn['vendor'],
+                "amount": txn['amount']
+            })
+            
+            if existing:
+                skipped_count += 1
+                continue
+            
             txn_obj = Transaction(**txn)
             doc = txn_obj.model_dump()
             doc['created_at'] = doc['created_at'].isoformat()
             await db.transactions.insert_one(doc)
+            inserted_count += 1
         
         return {
             "message": "File uploaded successfully",
-            "transactions_count": len(transactions),
+            "transactions_count": inserted_count,
+            "skipped_duplicates": skipped_count,
             "filename": file.filename
         }
     
