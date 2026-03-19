@@ -1,0 +1,173 @@
+import { useState, useEffect } from "react";
+import axios from "axios";
+import { Search, Filter, Trash2, Edit2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+export default function Transactions() {
+  const [transactions, setTransactions] = useState([]);
+  const [filteredTransactions, setFilteredTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [categories, setCategories] = useState([]);
+
+  useEffect(() => {
+    fetchTransactions();
+  }, []);
+
+  useEffect(() => {
+    filterTransactions();
+  }, [transactions, searchQuery, selectedCategory]);
+
+  const fetchTransactions = async () => {
+    try {
+      const response = await axios.get(`${API}/transactions?limit=500`);
+      setTransactions(response.data);
+      
+      const uniqueCategories = [...new Set(response.data.map(t => t.category))];
+      setCategories(uniqueCategories);
+    } catch (error) {
+      console.error("Error fetching transactions:", error);
+      toast.error("Failed to load transactions");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filterTransactions = () => {
+    let filtered = transactions;
+
+    if (searchQuery) {
+      filtered = filtered.filter(
+        (t) =>
+          t.vendor.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          t.remarks.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+
+    if (selectedCategory !== "all") {
+      filtered = filtered.filter((t) => t.category === selectedCategory);
+    }
+
+    setFilteredTransactions(filtered);
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this transaction?")) {
+      return;
+    }
+
+    try {
+      await axios.delete(`${API}/transactions/${id}`);
+      toast.success("Transaction deleted successfully");
+      fetchTransactions();
+    } catch (error) {
+      console.error("Error deleting transaction:", error);
+      toast.error("Failed to delete transaction");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1A3C34]"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-4xl font-bold text-[#1A3C34] mb-2">Transactions</h1>
+        <p className="text-slate-600">View and manage all your transactions</p>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-100 p-6 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+        <div className="flex flex-col md:flex-row gap-4 mb-6">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              data-testid="search-transactions-input"
+              type="text"
+              placeholder="Search by vendor or remarks..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 h-11 rounded-md border-slate-200 focus:border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34]"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-slate-500" />
+            <select
+              data-testid="category-filter-select"
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="h-11 rounded-md border-slate-200 focus:border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34] px-4 bg-white"
+            >
+              <option value="all">All Categories</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="text-sm text-slate-600 mb-4">
+          Showing {filteredTransactions.length} of {transactions.length} transactions
+        </div>
+
+        {filteredTransactions.length > 0 ? (
+          <div className="space-y-2">
+            {filteredTransactions.map((txn) => (
+              <div
+                key={txn.id}
+                data-testid="transaction-row"
+                className="flex items-center justify-between p-4 rounded-lg border border-slate-100 hover:border-[#1A3C34] hover:bg-[#F2F4F1]/30 transition-all"
+              >
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-2">
+                    <p className="font-semibold text-[#1A3C34]">{txn.vendor}</p>
+                    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-slate-100 text-slate-800">
+                      {txn.category}
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-500 truncate max-w-2xl">{txn.remarks}</p>
+                  <p className="text-xs text-slate-400 mt-1">{txn.date}</p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="text-right">
+                    <p className="text-lg font-semibold text-[#E07A5F] data-text">
+                      -₹{txn.amount.toFixed(2)}
+                    </p>
+                    <p className="text-xs text-slate-500 data-text">
+                      Bal: ₹{txn.balance.toFixed(2)}
+                    </p>
+                  </div>
+                  <Button
+                    data-testid={`delete-transaction-${txn.id}-btn`}
+                    onClick={() => handleDelete(txn.id)}
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-12">
+            <p className="text-slate-400">No transactions found</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
