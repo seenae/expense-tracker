@@ -56,6 +56,7 @@ class Transaction(BaseModel):
 class TransactionUpdate(BaseModel):
     category: Optional[str] = None
     learn_mapping: Optional[bool] = False
+    override_once: Optional[bool] = False
 
 class VendorCategoryMapping(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -72,49 +73,68 @@ class AnalyticsResponse(BaseModel):
     total_expenses: float
     total_transactions: int
 
+@api_router.get("/vendor-mapping/{vendor}")
+async def get_vendor_mapping(vendor: str):
+    """Check if a vendor has a learned category mapping"""
+    mapping = await db.vendor_mappings.find_one({"vendor": vendor}, {"_id": 0})
+    if mapping:
+        return {"has_mapping": True, "category": mapping.get('category')}
+    return {"has_mapping": False, "category": None}
+
 @api_router.get("/categories/suggestions")
 async def get_category_suggestions():
-    """Get predefined category suggestions (sorted alphabetically, Others at the end)"""
-    categories = [
-        {"name": "Beauty", "icon": "Smile", "color": "#E07A5F"},
-        {"name": "Bills & Fees", "icon": "FileText", "color": "#D4A373"},
-        {"name": "Communication", "icon": "Phone", "color": "#1A3C34"},
-        {"name": "Dine Out", "icon": "Coffee", "color": "#D4A373"},
-        {"name": "Education", "icon": "BookOpen", "color": "#81B29A"},
-        {"name": "Entertainment", "icon": "Film", "color": "#D4A373"},
-        {"name": "Food & Dining", "icon": "Utensils", "color": "#E07A5F"},
-        {"name": "Gift", "icon": "Gift", "color": "#E07A5F"},
-        {"name": "Groceries", "icon": "ShoppingBasket", "color": "#9CAF88"},
-        {"name": "Gym", "icon": "Dumbbell", "color": "#1A3C34"},
-        {"name": "Health & Fitness", "icon": "Heart", "color": "#81B29A"},
-        {"name": "House Maintenance", "icon": "Home", "color": "#9CAF88"},
-        {"name": "Household", "icon": "Home", "color": "#D4A373"},
-        {"name": "Iron", "icon": "Shirt", "color": "#9CAF88"},
-        {"name": "Maid Salary", "icon": "Users", "color": "#81B29A"},
-        {"name": "Medicine", "icon": "Pill", "color": "#E07A5F"},
-        {"name": "Non Veg", "icon": "Beef", "color": "#E07A5F"},
-        {"name": "Personal Care", "icon": "Sparkles", "color": "#F4A261"},
-        {"name": "Petrol", "icon": "Fuel", "color": "#F4A261"},
-        {"name": "Shopping", "icon": "ShoppingBag", "color": "#E07A5F"},
-        {"name": "Social", "icon": "Users", "color": "#D4A373"},
-        {"name": "Temple", "icon": "Church", "color": "#D4A373"},
-        {"name": "Transportation", "icon": "Car", "color": "#81B29A"},
-        {"name": "Travel", "icon": "Plane", "color": "#9CAF88"},
-        {"name": "Tuition", "icon": "GraduationCap", "color": "#1A3C34"},
-        {"name": "Utilities", "icon": "Zap", "color": "#9CAF88"},
-        {"name": "Others", "icon": "MoreHorizontal", "color": "#64748B"}
+    """Get predefined category suggestions (sorted alphabetically, with income and expense categories)"""
+    
+    # Expense categories
+    expense_categories = [
+        {"name": "Beauty", "icon": "Smile", "color": "#E07A5F", "type": "expense"},
+        {"name": "Bills & Fees", "icon": "FileText", "color": "#D4A373", "type": "expense"},
+        {"name": "Communication", "icon": "Phone", "color": "#1A3C34", "type": "expense"},
+        {"name": "Dine Out", "icon": "Coffee", "color": "#D4A373", "type": "expense"},
+        {"name": "Education", "icon": "BookOpen", "color": "#81B29A", "type": "expense"},
+        {"name": "Entertainment", "icon": "Film", "color": "#D4A373", "type": "expense"},
+        {"name": "Food & Dining", "icon": "Utensils", "color": "#E07A5F", "type": "expense"},
+        {"name": "Gift", "icon": "Gift", "color": "#E07A5F", "type": "expense"},
+        {"name": "Groceries", "icon": "ShoppingBasket", "color": "#9CAF88", "type": "expense"},
+        {"name": "Gym", "icon": "Dumbbell", "color": "#1A3C34", "type": "expense"},
+        {"name": "Health & Fitness", "icon": "Heart", "color": "#81B29A", "type": "expense"},
+        {"name": "House Maintenance", "icon": "Home", "color": "#9CAF88", "type": "expense"},
+        {"name": "Household", "icon": "Home", "color": "#D4A373", "type": "expense"},
+        {"name": "Iron", "icon": "Shirt", "color": "#9CAF88", "type": "expense"},
+        {"name": "Maid Salary", "icon": "Users", "color": "#81B29A", "type": "expense"},
+        {"name": "Medicine", "icon": "Pill", "color": "#E07A5F", "type": "expense"},
+        {"name": "Non Veg", "icon": "Beef", "color": "#E07A5F", "type": "expense"},
+        {"name": "Personal Care", "icon": "Sparkles", "color": "#F4A261", "type": "expense"},
+        {"name": "Petrol", "icon": "Fuel", "color": "#F4A261", "type": "expense"},
+        {"name": "Shopping", "icon": "ShoppingBag", "color": "#E07A5F", "type": "expense"},
+        {"name": "Social", "icon": "Users", "color": "#D4A373", "type": "expense"},
+        {"name": "Temple", "icon": "Church", "color": "#D4A373", "type": "expense"},
+        {"name": "Transportation", "icon": "Car", "color": "#81B29A", "type": "expense"},
+        {"name": "Travel", "icon": "Plane", "color": "#9CAF88", "type": "expense"},
+        {"name": "Tuition", "icon": "GraduationCap", "color": "#1A3C34", "type": "expense"},
+        {"name": "Utilities", "icon": "Zap", "color": "#9CAF88", "type": "expense"},
+    ]
+    
+    # Income categories
+    income_categories = [
+        {"name": "Salary", "icon": "Wallet", "color": "#D4A373", "type": "income"},
+        {"name": "Freelance Income", "icon": "Briefcase", "color": "#81B29A", "type": "income"},
+        {"name": "Investment Returns", "icon": "TrendingUp", "color": "#9CAF88", "type": "income"},
+        {"name": "Gift Received", "icon": "Gift", "color": "#D4A373", "type": "income"},
+        {"name": "Refund", "icon": "RotateCcw", "color": "#81B29A", "type": "income"},
+        {"name": "Bonus", "icon": "Award", "color": "#D4A373", "type": "income"},
+        {"name": "Rental Income", "icon": "Home", "color": "#9CAF88", "type": "income"},
     ]
     
     # Get custom categories from database
     custom_categories = await db.custom_categories.find({}, {"_id": 0}).to_list(100)
+    custom_cats_sorted = sorted(custom_categories, key=lambda x: x['name'])
     
-    # Add custom categories (sorted) before "Others"
-    if custom_categories:
-        custom_cats_sorted = sorted(custom_categories, key=lambda x: x['name'])
-        # Insert custom categories before "Others"
-        categories = categories[:-1] + custom_cats_sorted + [categories[-1]]
+    # Combine all categories
+    all_categories = expense_categories + income_categories + custom_cats_sorted
+    all_categories.append({"name": "Others", "icon": "MoreHorizontal", "color": "#64748B", "type": "both"})
     
-    return categories
+    return all_categories
 
 @api_router.post("/categories/custom")
 async def create_custom_category(name: str, icon: str = "Tag", color: str = "#1A3C34"):
@@ -231,15 +251,29 @@ def parse_numbers_file(contents: bytes) -> List[dict]:
                 if header_row is not None and row > header_row:
                     if len(row_data) >= 8 and row_data[2]:
                         vendor = extract_vendor_name(row_data[5])
-                        amount = float(row_data[6]) if row_data[6] and row_data[6] != '0.00' else 0.0
+                        withdrawal_amount = float(row_data[6]) if row_data[6] and row_data[6] != '0.00' else 0.0
+                        deposit_amount = float(row_data[7]) if row_data[7] and row_data[7] != '0.00' else 0.0
                         
-                        if amount > 0:
+                        # Handle expenses (withdrawals)
+                        if withdrawal_amount > 0:
                             transactions.append({
                                 'date': row_data[2],
                                 'vendor': vendor,
                                 'category': 'Uncategorized',
-                                'amount': amount,
+                                'amount': withdrawal_amount,
                                 'type': 'expense',
+                                'remarks': row_data[5],
+                                'balance': float(row_data[8]) if row_data[8] else 0.0
+                            })
+                        
+                        # Handle income (deposits)
+                        elif deposit_amount > 0:
+                            transactions.append({
+                                'date': row_data[2],
+                                'vendor': vendor,
+                                'category': 'Uncategorized Income',
+                                'amount': deposit_amount,
+                                'type': 'income',
                                 'remarks': row_data[5],
                                 'balance': float(row_data[8]) if row_data[8] else 0.0
                             })
@@ -372,11 +406,22 @@ async def categorize_transactions():
 @api_router.get("/transactions", response_model=List[Transaction])
 async def get_transactions(
     category: Optional[str] = Query(None),
-    limit: int = Query(100, le=500)
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    limit: int = Query(1000, le=5000)
 ):
     query = {}
     if category:
         query["category"] = category
+    
+    # Date range filtering
+    if start_date or end_date:
+        date_query = {}
+        if start_date:
+            date_query["$gte"] = start_date
+        if end_date:
+            date_query["$lte"] = end_date
+        query["date"] = date_query
     
     transactions = await db.transactions.find(query, {"_id": 0}).sort("date", -1).limit(limit).to_list(limit)
     
@@ -388,7 +433,7 @@ async def get_transactions(
 
 @api_router.put("/transactions/{transaction_id}")
 async def update_transaction(transaction_id: str, update: TransactionUpdate):
-    update_data = {k: v for k, v in update.model_dump().items() if v is not None and k != 'learn_mapping'}
+    update_data = {k: v for k, v in update.model_dump().items() if v is not None and k not in ['learn_mapping', 'override_once']}
     
     if not update_data:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -397,6 +442,8 @@ async def update_transaction(transaction_id: str, update: TransactionUpdate):
     transaction = await db.transactions.find_one({"id": transaction_id}, {"_id": 0})
     if not transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    vendor = transaction.get('vendor')
     
     # Update the transaction
     result = await db.transactions.update_one(
@@ -407,38 +454,43 @@ async def update_transaction(transaction_id: str, update: TransactionUpdate):
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Transaction not found")
     
-    # If learn_mapping is True, save the vendor-category mapping
-    if update.learn_mapping and update.category:
-        vendor = transaction.get('vendor')
-        if vendor:
-            # Check if mapping already exists
-            existing_mapping = await db.vendor_mappings.find_one({"vendor": vendor})
-            
-            if existing_mapping:
-                # Update existing mapping
-                await db.vendor_mappings.update_one(
-                    {"vendor": vendor},
-                    {"$set": {
-                        "category": update.category,
-                        "updated_at": datetime.now(timezone.utc).isoformat()
-                    }}
-                )
-            else:
-                # Create new mapping
-                mapping = VendorCategoryMapping(
-                    vendor=vendor,
-                    category=update.category
-                )
-                doc = mapping.model_dump()
-                doc['created_at'] = doc['created_at'].isoformat()
-                doc['updated_at'] = doc['updated_at'].isoformat()
-                await db.vendor_mappings.insert_one(doc)
-            
-            # Apply this category to all transactions with the same vendor
-            await db.transactions.update_many(
+    # Handle override_once: Just update this transaction, don't touch mappings
+    if update.override_once and update.category and vendor:
+        # Do nothing with mappings - just the transaction is updated above
+        return {"message": "Transaction updated (one-time override)"}
+    
+    # Handle learn_mapping: Save/update the vendor-category mapping
+    if update.learn_mapping and update.category and vendor:
+        # Check if mapping already exists
+        existing_mapping = await db.vendor_mappings.find_one({"vendor": vendor})
+        
+        if existing_mapping:
+            # Update existing mapping (permanent override)
+            await db.vendor_mappings.update_one(
                 {"vendor": vendor},
-                {"$set": {"category": update.category}}
+                {"$set": {
+                    "category": update.category,
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }}
             )
+        else:
+            # Create new mapping
+            mapping = VendorCategoryMapping(
+                vendor=vendor,
+                category=update.category
+            )
+            doc = mapping.model_dump()
+            doc['created_at'] = doc['created_at'].isoformat()
+            doc['updated_at'] = doc['updated_at'].isoformat()
+            await db.vendor_mappings.insert_one(doc)
+        
+        # Apply this category to all transactions with the same vendor
+        await db.transactions.update_many(
+            {"vendor": vendor},
+            {"$set": {"category": update.category}}
+        )
+        
+        return {"message": "Transaction updated and learned (all transactions from this vendor updated)"}
     
     return {"message": "Transaction updated successfully"}
 
@@ -450,6 +502,112 @@ async def delete_transaction(transaction_id: str):
         raise HTTPException(status_code=404, detail="Transaction not found")
     
     return {"message": "Transaction deleted successfully"}
+
+@api_router.get("/analytics/comparison")
+async def get_analytics_comparison(
+    period: str = Query("month", enum=["week", "month"]),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None)
+):
+    """Get period-over-period comparison analytics"""
+    try:
+        from datetime import datetime as dt, timedelta
+        
+        # If no dates provided, use current period
+        if not end_date:
+            end_date = dt.now().strftime("%d/%m/%Y")
+        
+        if not start_date:
+            if period == "month":
+                start_dt = dt.now() - timedelta(days=60)  # Last 2 months for comparison
+            else:  # week
+                start_dt = dt.now() - timedelta(days=14)  # Last 2 weeks for comparison
+            start_date = start_dt.strftime("%d/%m/%Y")
+        
+        # Fetch all transactions in range
+        transactions = await db.transactions.find({}, {"_id": 0}).to_list(10000)
+        
+        if not transactions:
+            return {
+                "current_period": {"total": 0, "transactions": 0, "avg_per_transaction": 0},
+                "previous_period": {"total": 0, "transactions": 0, "avg_per_transaction": 0},
+                "comparison": {"change_amount": 0, "change_percentage": 0, "trend": "neutral"}
+            }
+        
+        # Parse dates and group by period
+        def parse_date(date_str):
+            try:
+                parts = date_str.split('/')
+                if len(parts) == 3:
+                    return dt(int(parts[2]), int(parts[1]), int(parts[0]))
+            except:
+                pass
+            return None
+        
+        current_date = dt.now()
+        
+        if period == "month":
+            current_start = current_date.replace(day=1)
+            previous_start = (current_start - timedelta(days=1)).replace(day=1)
+            previous_end = current_start - timedelta(days=1)
+        else:  # week
+            current_start = current_date - timedelta(days=current_date.weekday())
+            previous_start = current_start - timedelta(days=7)
+            previous_end = current_start - timedelta(days=1)
+        
+        current_total = 0
+        current_count = 0
+        previous_total = 0
+        previous_count = 0
+        
+        for txn in transactions:
+            if txn.get('type') != 'expense':
+                continue
+                
+            txn_date = parse_date(txn.get('date', ''))
+            if not txn_date:
+                continue
+            
+            amount = txn.get('amount', 0)
+            
+            if txn_date >= current_start and txn_date <= current_date:
+                current_total += amount
+                current_count += 1
+            elif txn_date >= previous_start and txn_date <= previous_end:
+                previous_total += amount
+                previous_count += 1
+        
+        current_avg = current_total / current_count if current_count > 0 else 0
+        previous_avg = previous_total / previous_count if previous_count > 0 else 0
+        
+        change_amount = current_total - previous_total
+        change_percentage = ((change_amount / previous_total) * 100) if previous_total > 0 else 0
+        
+        trend = "up" if change_amount > 0 else ("down" if change_amount < 0 else "neutral")
+        
+        return {
+            "current_period": {
+                "total": round(current_total, 2),
+                "transactions": current_count,
+                "avg_per_transaction": round(current_avg, 2),
+                "period_name": f"This {period.title()}"
+            },
+            "previous_period": {
+                "total": round(previous_total, 2),
+                "transactions": previous_count,
+                "avg_per_transaction": round(previous_avg, 2),
+                "period_name": f"Last {period.title()}"
+            },
+            "comparison": {
+                "change_amount": round(change_amount, 2),
+                "change_percentage": round(change_percentage, 1),
+                "trend": trend
+            }
+        }
+    
+    except Exception as e:
+        logging.error(f"Error getting comparison analytics: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/analytics")
 async def get_analytics():

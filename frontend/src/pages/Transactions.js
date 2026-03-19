@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
-import { Search, Filter, Trash2, Edit2, Check, X } from "lucide-react";
+import { Search, Filter, Trash2, Edit2, Check, X, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,11 +28,16 @@ export default function Transactions() {
   const [learnMapping, setLearnMapping] = useState(false);
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [hasLearnedMapping, setHasLearnedMapping] = useState(false);
+  const [originalLearnedCategory, setOriginalLearnedCategory] = useState("");
+  const [dateRange, setDateRange] = useState("all");
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
 
   useEffect(() => {
     fetchTransactions();
     fetchCategorySuggestions();
-  }, []);
+  }, [dateRange, customStartDate, customEndDate]);
 
   useEffect(() => {
     filterTransactions();
@@ -40,7 +45,35 @@ export default function Transactions() {
 
   const fetchTransactions = async () => {
     try {
-      const response = await axios.get(`${API}/transactions?limit=500`);
+      let url = `${API}/transactions?limit=1000`;
+      
+      // Calculate date range based on selection
+      const today = new Date();
+      let startDate = null;
+      let endDate = today.toLocaleDateString('en-GB').replace(/\//g, '/');
+      
+      if (dateRange === "1month") {
+        const oneMonthAgo = new Date(today.setMonth(today.getMonth() - 1));
+        startDate = oneMonthAgo.toLocaleDateString('en-GB').replace(/\//g, '/');
+      } else if (dateRange === "3months") {
+        const threeMonthsAgo = new Date(today.setMonth(today.getMonth() - 3));
+        startDate = threeMonthsAgo.toLocaleDateString('en-GB').replace(/\//g, '/');
+      } else if (dateRange === "6months") {
+        const sixMonthsAgo = new Date(today.setMonth(today.getMonth() - 6));
+        startDate = sixMonthsAgo.toLocaleDateString('en-GB').replace(/\//g, '/');
+      } else if (dateRange === "1year") {
+        const oneYearAgo = new Date(today.setFullYear(today.getFullYear() - 1));
+        startDate = oneYearAgo.toLocaleDateString('en-GB').replace(/\//g, '/');
+      } else if (dateRange === "custom" && customStartDate && customEndDate) {
+        startDate = customStartDate;
+        endDate = customEndDate;
+      }
+      
+      if (startDate) {
+        url += `&start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
+      }
+      
+      const response = await axios.get(url);
       setTransactions(response.data);
       
       const uniqueCategories = [...new Set(response.data.map(t => t.category))];
@@ -168,33 +201,75 @@ export default function Transactions() {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-100 p-6 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
-        <div className="flex flex-col md:flex-row gap-4 mb-6">
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input
-              data-testid="search-transactions-input"
-              type="text"
-              placeholder="Search by vendor or remarks..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-11 rounded-md border-slate-200 focus:border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34]"
-            />
+        <div className="flex flex-col gap-4 mb-6">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                data-testid="search-transactions-input"
+                type="text"
+                placeholder="Search by vendor or remarks..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 h-11 rounded-md border-slate-200 focus:border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34]"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-slate-500" />
+              <select
+                data-testid="category-filter-select"
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="h-11 rounded-md border-slate-200 focus:border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34] px-4 bg-white"
+              >
+                <option value="all">All Categories</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-slate-500" />
-            <select
-              data-testid="category-filter-select"
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="h-11 rounded-md border-slate-200 focus:border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34] px-4 bg-white"
-            >
-              <option value="all">All Categories</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-slate-500" />
+              <select
+                value={dateRange}
+                onChange={(e) => setDateRange(e.target.value)}
+                className="h-11 rounded-md border-slate-200 focus:border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34] px-4 bg-white"
+                data-testid="date-range-select"
+              >
+                <option value="all">All Time</option>
+                <option value="1month">Last 1 Month</option>
+                <option value="3months">Last 3 Months</option>
+                <option value="6months">Last 6 Months</option>
+                <option value="1year">Last 1 Year</option>
+                <option value="custom">Custom Range</option>
+              </select>
+            </div>
+
+            {dateRange === "custom" && (
+              <>
+                <Input
+                  type="text"
+                  placeholder="Start (DD/MM/YYYY)"
+                  value={customStartDate}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  className="h-11 w-40"
+                  data-testid="custom-start-date"
+                />
+                <Input
+                  type="text"
+                  placeholder="End (DD/MM/YYYY)"
+                  value={customEndDate}
+                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  className="h-11 w-40"
+                  data-testid="custom-end-date"
+                />
+              </>
+            )}
           </div>
         </div>
 

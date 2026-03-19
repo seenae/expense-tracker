@@ -3,7 +3,8 @@ import axios from "axios";
 import CategoryChart from "@/components/CategoryChart";
 import TrendChart from "@/components/TrendChart";
 import StatCard from "@/components/StatCard";
-import { TrendingDown, TrendingUp, Wallet, PieChart } from "lucide-react";
+import ComparisonCard from "@/components/ComparisonCard";
+import { TrendingDown, TrendingUp, Wallet, PieChart, Calendar } from "lucide-react";
 import { toast } from "sonner";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -11,11 +12,14 @@ const API = `${BACKEND_URL}/api`;
 
 export default function Analytics() {
   const [analytics, setAnalytics] = useState(null);
+  const [comparison, setComparison] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [comparisonPeriod, setComparisonPeriod] = useState("month");
 
   useEffect(() => {
     fetchAnalytics();
-  }, []);
+    fetchComparison();
+  }, [comparisonPeriod]);
 
   const fetchAnalytics = async () => {
     try {
@@ -26,6 +30,15 @@ export default function Analytics() {
       toast.error("Failed to load analytics");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchComparison = async () => {
+    try {
+      const response = await axios.get(`${API}/analytics/comparison?period=${comparisonPeriod}`);
+      setComparison(response.data);
+    } catch (error) {
+      console.error("Error fetching comparison:", error);
     }
   };
 
@@ -50,10 +63,28 @@ export default function Analytics() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-4xl font-bold text-[#1A3C34] mb-2">Analytics</h1>
-        <p className="text-slate-600">Detailed insights into your spending patterns</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-4xl font-bold text-[#1A3C34] mb-2">Analytics</h1>
+          <p className="text-slate-600">Detailed insights into your spending patterns</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Calendar className="w-4 h-4 text-slate-500" />
+          <select
+            value={comparisonPeriod}
+            onChange={(e) => setComparisonPeriod(e.target.value)}
+            className="h-10 rounded-md border-slate-200 focus:border-[#1A3C34] focus:ring-1 focus:ring-[#1A3C34] px-4 bg-white text-sm"
+            data-testid="comparison-period-select"
+          >
+            <option value="week">Weekly Comparison</option>
+            <option value="month">Monthly Comparison</option>
+          </select>
+        </div>
       </div>
+
+      {comparison && (
+        <ComparisonCard data={comparison} />
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <StatCard
